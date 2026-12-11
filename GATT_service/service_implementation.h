@@ -76,6 +76,7 @@ enum ControlValue
     FAST_PIN_ON__CONTROL_ENUM,
     FAST_PIN_OFF__CONTROL_ENUM,
     POWER_ON_PLL,
+    CHARGE_PUMP_0310,
     CHARGE_PUMP_0630,
     CHARGE_PUMP_1570,
     CHARGE_PUMP_2500,
@@ -354,6 +355,10 @@ static int PLL_service_write_callback(hci_con_handle_t con_handle, uint16_t attr
             {
                 power_down_pll_flag = false;
             }
+            else if (ControlCommandReceived == CHARGE_PUMP_0310) {
+                changeR2_flag = true;
+                charge_pump_current = 310;
+            }
             else if (ControlCommandReceived == CHARGE_PUMP_0630)
             {
                 changeR2_flag = true;
@@ -543,25 +548,25 @@ void PLL_service_server_init(uint8_t *frequency_ptr, uint8_t *control_ptr, uint8
     PLL_service_t *instance = &service_object;
 
     instance->characteristic_frequency_value = frequency_ptr;
-    instance->characteristic_frequency_value_length = 20;
+    instance->characteristic_frequency_value_length = 4;
 
     instance->characteristic_control_value = control_ptr;
-    instance->characteristic_control_length = 2;
+    instance->characteristic_control_length = 1;
 
     instance->characteristic_hop_value = hop_ptr;
     instance->characteristic_hop_value_length = 20;
 
     instance->characteristic_register_value = register_ptr;
-    instance->characteristic_register_value_length = 100; //52
+    instance->characteristic_register_value_length = 52; //52
 
     instance->characteristic_LED_value = led_ptr;
-    instance->characteristic_LED_value_length = 5;
+    instance->characteristic_LED_value_length = 1;
 
     instance->characteristic_setting_value = setting_ptr;
-    instance->characteristic_setting_value_length = 4;
+    instance->characteristic_setting_value_length = 1;
 
     instance->characteristic_resistor_value = resistor_ptr;
-    instance->characteristic_resistor_value_length = 100;
+    instance->characteristic_resistor_value_length = 47;
 
     instance->characteristic_frequency_user_description = characteristic_frequency;
     instance->characteristic_control_user_description = characteristic_control;

@@ -109,13 +109,13 @@ uint32_t R7 = 0x7;
 // ADVERTISEMENT FLAGS
 #define APP_AD_FLAGS 0x06 // This flag is for General Discoverable in advertising data, meaning everyone can discover our device and advertising_data
 #define BANDS 8
-#define FREQUENCY_BUFFER_SIZE 100
-#define CONTROL_BUFFER_SIZE 100
-#define HOP_BUFFER_SIZE 100
-#define REGISTER_BUFFER_SIZE 100
-#define LED_BUFFER_SIZE 100
-#define SETTING_BUFFER_SIZE 100
-#define RESISTOR_BUFFER_SIZE 100
+#define FREQUENCY_BUFFER_SIZE 4
+#define CONTROL_BUFFER_SIZE 1
+#define HOP_BUFFER_SIZE 12
+#define REGISTER_BUFFER_SIZE 52
+#define LED_BUFFER_SIZE 1
+#define SETTING_BUFFER_SIZE 1
+#define RESISTOR_BUFFER_SIZE 47
 
 // CONNECTED BLE FLASG
 volatile bool TESTING_FLAG = false;
@@ -503,7 +503,7 @@ int main()
 
             notify_register_characteristic();
             printf("Default Register buffer: ");
-            for (int i = 0; i < FREQUENCY_BUFFER_SIZE; i++)
+            for (int i = 0; i < REGISTER_BUFFER_SIZE; i++)
             {
                 printf("%X ", characteristic_REGISTER_tx[i]);
             }
@@ -892,11 +892,14 @@ void updateR2Debugging(volatile uint16_t *current_in_micro_amp)
     uint16_t CPcurrent = *current_in_micro_amp;
     switch (CPcurrent)
     {
-    case 1570:
-        R2 = 0x0421000A;
+    case 310:
+        R2 = 0x0021000A;
         break;
     case 630:
         R2 = 0x0121000A;
+        break;
+    case 1570:
+        R2 = 0x0421000A;
         break;
     case 2500:
         R2 = 0x0721000A;
@@ -1038,31 +1041,24 @@ void restoreAllValues()
 
 void frequencyHopOnce()
 {
-    if (frequencyToPLL_inHz < stopFrequency_inHz)
-    {
+    bool hit_the_freq = false;
+    while (frequencyToPLL_inHz < stopFrequency_inHz) {
         frequencyToPLL_inHz += stepFrequency_inHz;
-        for (int i = 0; i < BANDS; i++)
-        {
-            if (frequencyToPLL_inHz >= frequencyBands[i][0] && frequencyToPLL_inHz <= frequencyBands[i][1])
-            {
+        for (int i = 0; i < BANDS; i++) {
+            if (frequencyToPLL_inHz >= frequencyBands[i][0] && frequencyToPLL_inHz <= frequencyBands[i][1]) {
                 calculateIntFrac();
                 changeBorn(i);
                 updateR0();
                 updateR1();
                 updateR3(&power_down_pll_flag);
-                // if (i == 0 || i == 1 || i == 2 || i == 4)
-                // {
-                //     sendPLLFreqRegisters();
-                // }
-                // else
-                // {
-                //     updateR2(&frequencyToPLL_inHz);
-                //     sendPLLAllRegisters();
-                // }
                 sendPLLFreqRegisters();
+                hit_the_freq = true;
                 break;
             }
         }
+        if (hit_the_freq) {
+            break;
+        } 
     }
 }
 
@@ -1188,7 +1184,12 @@ bool digipots_init(bool on_set_up)
             uint8_t buffer[2];
             buffer[0] = default_digipot_values[i].register_addr;
             buffer[1] = default_digipot_values[i].code;
-            i2c_write_I2C_mux(&current_mux_channel, default_digipot_values[i].mux_channel);
+            if (
+                !i2c_write_I2C_mux(&current_mux_channel, default_digipot_values[i].mux_channel)
+            )
+            {
+                printf("Error to I2C MUX when reseting digipots");
+            }
             int bytes_written = i2c_write_blocking(
                 I2C_PORT,
                 default_digipot_values[i].slave_addr,
@@ -1204,6 +1205,7 @@ bool digipots_init(bool on_set_up)
                 printf("failed df code: %u\n", buffer[1]);
                 return false;
             }
+            sleep_ms(25);
         }
         return true;
     }
